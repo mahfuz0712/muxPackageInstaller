@@ -7,137 +7,180 @@ import android.view.View
 import kotlin.math.min
 
 class InstallerHudView(context: Context) : View(context) {
-    private val cyan = Color.rgb(0, 213, 245)
-    private val pale = Color.rgb(178, 235, 255)
-    private val green = Color.rgb(0, 235, 115)
-    private val muted = Color.rgb(82, 159, 184)
-    private val dark = Color.rgb(3, 17, 27)
+    private val cyan = Color.rgb(0, 220, 250)
+    private val pale = Color.rgb(190, 239, 255)
+    private val green = Color.rgb(0, 238, 125)
+    private val muted = Color.rgb(91, 166, 190)
+    private val dark = Color.rgb(2, 14, 23)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private var d: ApkDetails? = null
     private var headline = "MUX PACKAGE INSTALLER"
-    private var message = "Choose an APK file to inspect."
+    private var message = "SELECT AN APK TO INSPECT"
     private var action = "SELECT APK"
+    private var progress = -1f
+    private var completed = false
+    private var busy = false
     var onInstall: (() -> Unit)? = null
     var onCancel: (() -> Unit)? = null
-    private var install = RectF()
-    private var cancel = RectF()
+    var onOpen: (() -> Unit)? = null
+    var onDone: (() -> Unit)? = null
+    private var primary = RectF()
+    private var secondary = RectF()
+    init { setLayerType(LAYER_TYPE_SOFTWARE, null) }
 
+    fun setState(title: String, subtitle: String, button: String) {
+        headline = title; message = subtitle; action = button
+        completed = false; busy = false; progress = -1f; invalidate()
+    }
     fun setDetails(value: ApkDetails) {
-        d = value; headline = "PACKAGE ANALYSIS COMPLETE"
-        message = "Review package details before installation."; action = "INSTALL"; invalidate()
+        d = value
+        headline = if (value.installed) "INSTALLED APP DETECTED" else "PACKAGE ANALYSIS COMPLETE"
+        message = if (value.installed) "Installed version: ${value.installedVersion}" else "PACKAGE READY FOR INSTALLATION"
+        action = if (value.installed) "UPDATE" else "INSTALL"
+        completed = false; busy = false; progress = -1f; invalidate()
     }
-    fun setState(title: String, subtitle: String, value: ApkDetails?, button: String = "INSTALL") {
-        headline = title; message = subtitle; if (value != null) d = value
-        action = button; invalidate()
+    fun setInstalling(value: Float, title: String) {
+        headline = title; message = "STAGING PACKAGE FOR ANDROID INSTALLER"
+        action = "INSTALLING"; busy = true; completed = false; progress = value; invalidate()
+    }
+    fun setProgress(value: Float) { progress = value.coerceIn(0f, 1f); invalidate() }
+    fun setWaitingForConfirmation() {
+        headline = "AWAITING SYSTEM CONFIRMATION"; message = "CONFIRM THE INSTALLATION IN ANDROID"
+        action = "WAITING"; busy = true; progress = maxOf(progress, .82f); invalidate()
+    }
+    fun setInstalled() {
+        headline = "INSTALLATION COMPLETE"; message = "PACKAGE INSTALLED SUCCESSFULLY"
+        action = "OPEN"; busy = false; completed = true; progress = 1f; invalidate()
+    }
+    fun setFailure(reason: String) {
+        headline = "INSTALLATION FAILED"; message = reason.take(80)
+        action = "RETRY"; busy = false; completed = false; progress = -1f; invalidate()
     }
 
-    override fun onDraw(c: Canvas) {
-        val w = width.toFloat(); val h = height.toFloat(); val wide = w > h
-        val scale = min(w / 900f, h / if (wide) 520f else 760f).coerceAtLeast(.55f)
-        c.save(); c.scale(scale, scale)
-        val cw = w / scale; val ch = h / scale
-        p.color = Color.rgb(2, 9, 16); p.style = Paint.Style.FILL; c.drawRect(0f, 0f, cw, ch, p)
-        p.color = cyan; p.style = Paint.Style.STROKE; p.strokeWidth = 2f
+    override fun onDraw(canvas: Canvas) {
+        val wide = width > height
+        val baseW = if (wide) 900f else 420f
+        val baseH = if (wide) 520f else 760f
+        val scale = min(width / baseW, height / baseH)
+        canvas.save()
+        canvas.translate((width - baseW * scale) / 2f, (height - baseH * scale) / 2f)
+        canvas.scale(scale, scale)
+        p.style = Paint.Style.FILL; p.color = Color.rgb(1, 8, 15); canvas.drawRect(0f, 0f, baseW, baseH, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = cyan; p.setShadowLayer(13f, 0f, 0f, cyan)
         val frame = Path().apply {
-            moveTo(20f, 0f); lineTo(cw - 20f, 0f); lineTo(cw, 20f); lineTo(cw, ch - 20f)
-            lineTo(cw - 20f, ch); lineTo(20f, ch); lineTo(0f, ch - 20f); lineTo(0f, 20f); close()
+            moveTo(18f, 0f); lineTo(baseW - 18f, 0f); lineTo(baseW, 18f); lineTo(baseW, baseH - 18f)
+            lineTo(baseW - 18f, baseH); lineTo(18f, baseH); lineTo(0f, baseH - 18f); lineTo(0f, 18f); close()
         }
-        c.drawPath(frame, p)
-        p.style = Paint.Style.FILL; c.drawRect(20f, 18f, 150f, 22f, p)
-        label(c, "MUX PACKAGE INSTALLER", 30f, 50f, 24f, cyan, true)
-        label(c, "INSTALL  /  INSPECT  /  SECURE", 30f, 75f, 13f, pale, false)
-        stroke(c, 22f, 91f, cw - 22f, 91f, muted)
-        label(c, "v1.0.0", cw - 92f, 50f, 14f, muted, true)
-        if (wide) drawWide(c, cw, ch) else drawTall(c, cw, ch)
-        c.restore()
+        canvas.drawPath(frame, p); p.clearShadowLayer()
+        p.style = Paint.Style.FILL; p.color = cyan; canvas.drawRect(22f, 18f, 150f, 21f, p)
+        text(canvas, "MUX PACKAGE INSTALLER", 28f, 49f, if (wide) 24f else 19f, cyan, true, true)
+        text(canvas, "INSTALL  /  INSPECT  /  SECURE", 29f, 72f, if (wide) 13f else 10f, pale, false)
+        text(canvas, "v1.0.0", baseW - 88f, 48f, 14f, muted, true)
+        line(canvas, 22f, 91f, baseW - 22f, 91f, muted)
+        if (wide) landscape(canvas) else portrait(canvas)
+        canvas.restore()
     }
 
-    private fun drawWide(c: Canvas, w: Float, h: Float) {
-        val bottom = h - 86f
-        val left = RectF(22f, 112f, w * .51f, bottom)
-        val right = RectF(w * .53f, 112f, w - 22f, bottom)
-        panel(c, left); panel(c, right); packageInfo(c, left, true); statuses(c, right, true); actions(c, w, h)
+    private fun landscape(c: Canvas) {
+        val left = RectF(22f, 110f, 486f, 426f); val right = RectF(506f, 110f, 878f, 426f)
+        panel(c, left); panel(c, right); packageInfo(c, left, true); statusCards(c, right)
+        buttons(c, 900f, 520f, true)
     }
-
-    private fun drawTall(c: Canvas, w: Float, h: Float) {
-        val r = RectF(18f, 108f, w - 18f, h - 86f)
-        panel(c, r); packageInfo(c, r, false); statuses(c, r, false); actions(c, w, h)
+    private fun portrait(c: Canvas) {
+        val info = RectF(16f, 104f, 404f, 354f); panel(c, info); packageInfo(c, info, false)
+        val top = 366f; val h = 78f; val w = 388f
+        status(c, RectF(16f, top, w, top + h), "DEVICE COMPATIBILITY",
+            when { d == null -> "NOT CHECKED"; d!!.supported -> "SUPPORTED"; else -> "NOT SUPPORTED" }, if (d?.supported == true) green else cyan)
+        status(c, RectF(16f, top + 86f, w, top + 86f + h), "APK FILE INTEGRITY",
+            when { d == null -> "WAITING FOR APK"; d!!.zipValid -> "ARCHIVE STRUCTURE VALID"; else -> "INVALID ARCHIVE" }, if (d?.zipValid == true) green else muted)
+        status(c, RectF(16f, top + 172f, w, top + 172f + h), "MALWARE SCAN", "NO ANTIVIRUS ENGINE", muted)
+        text(c, headline, 24f, 654f, 12f, cyan, true)
+        text(c, message.take(48), 24f, 674f, 10f, muted, false)
+        buttons(c, 420f, 760f, false)
     }
-
     private fun packageInfo(c: Canvas, r: RectF, wide: Boolean) {
-        val x = r.left + 24f; val y = r.top + 42f
-        val icon = RectF(x, y, x + 88f, y + 88f)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = cyan; c.drawRoundRect(icon, 10f, 10f, p)
-        d?.icon?.let { it.setBounds((icon.left + 10).toInt(), (icon.top + 10).toInt(), (icon.right - 10).toInt(), (icon.bottom - 10).toInt()); it.draw(c) }
-            ?: label(c, "APK", x + 22f, y + 52f, 20f, cyan, true)
-        val tx = x + 106f
-        label(c, d?.name ?: "No package selected", tx, y + 28f, 22f, pale, true)
-        label(c, d?.packageName ?: "Open an APK file to begin", tx, y + 55f, 12f, cyan, false)
-        label(c, "VERSION  ${d?.version ?: "—"}", tx, y + 82f, 14f, cyan, true)
-        stroke(c, x, y + 112f, r.right - 20f, y + 112f, muted)
-        val rows = listOf("MINIMUM ANDROID" to (d?.minAndroid ?: "—"), "MAXIMUM ANDROID" to (d?.maxAndroid ?: "—"), "TARGET ANDROID" to (d?.targetAndroid ?: "—"), "APK SIZE" to (d?.size ?: "—"))
-        var yy = y + 145f
-        rows.forEach { (a, b) -> label(c, a, x + 4f, yy, 12f, muted, true); label(c, b, x + 178f, yy, 14f, pale, false); yy += 34f }
-        if (!wide) { label(c, headline, x, yy + 18f, 14f, cyan, true); label(c, message.take(50), x, yy + 43f, 11f, muted, false) }
+        val size = if (wide) 88f else 64f; val x = r.left + if (wide) 24f else 18f
+        val y = r.top + if (wide) 34f else 20f; val icon = RectF(x, y, x + size, y + size)
+        p.style = Paint.Style.FILL; p.color = Color.rgb(4, 30, 44); c.drawRoundRect(icon, 8f, 8f, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = cyan; p.setShadowLayer(9f, 0f, 0f, cyan)
+        c.drawRoundRect(icon, 8f, 8f, p); p.clearShadowLayer()
+        d?.icon?.let { it.setBounds((icon.left + 7).toInt(), (icon.top + 7).toInt(), (icon.right - 7).toInt(), (icon.bottom - 7).toInt()); it.draw(c) }
+            ?: text(c, "APK", x + 14f, y + size / 2 + 7f, 16f, cyan, true)
+        val tx = x + size + 14f
+        text(c, d?.name ?: "No APK selected", tx, y + 23f, if (wide) 22f else 17f, pale, true)
+        text(c, d?.packageName ?: "SELECT A PACKAGE FILE", tx, y + 45f, if (wide) 12f else 9f, cyan, false)
+        text(c, "VERSION  ${d?.version ?: "—"}", tx, y + 68f, if (wide) 14f else 11f, cyan, true)
+        val sep = y + size + 24f; line(c, r.left + 18f, sep, r.right - 18f, sep, muted)
+        val rows = listOf("MIN ANDROID" to (d?.minAndroid ?: "—"), "MAX ANDROID" to (d?.maxAndroid ?: "—"),
+            "TARGET SDK" to (d?.targetAndroid ?: "—"), "APK SIZE" to (d?.size ?: "—"))
+        var yy = sep + if (wide) 31f else 28f
+        rows.forEach { (a, b) ->
+            text(c, a, r.left + 20f, yy, if (wide) 12f else 10f, muted, true)
+            text(c, b, r.left + if (wide) 178f else 148f, yy, if (wide) 14f else 11f, pale, false)
+            yy += if (wide) 34f else 31f
+        }
     }
-
-    private fun statuses(c: Canvas, r: RectF, wide: Boolean) {
-        val x = if (wide) r.left + 16f else r.left + 22f
-        var y = if (wide) r.top + 16f else r.top + 370f
-        val cw = r.width() - 32f; val ch = if (wide) 88f else 74f
-        val compatibility = when { d == null -> "NOT CHECKED"; d!!.supported -> "SUPPORTED"; else -> "NOT SUPPORTED" }
-        card(c, RectF(x, y, x + cw, y + ch), "YOUR DEVICE SUPPORT", compatibility, if (d?.supported == true) green else cyan)
-        y += ch + 10f
-        val archive = when { d == null -> "WAITING FOR APK"; d!!.zipValid -> "APK CONTAINER VALID"; else -> "INVALID ARCHIVE" }
-        card(c, RectF(x, y, x + cw, y + ch), "BASIC FILE CHECK", archive, if (d?.zipValid == true) green else muted)
-        y += ch + 10f
-        card(c, RectF(x, y, x + cw, y + ch), "MALWARE SCAN", "NO SCANNER AVAILABLE", muted)
-        if (!wide) label(c, "A valid ZIP header is not a virus scan.", x + 2f, y + ch + 17f, 10f, muted, false)
+    private fun statusCards(c: Canvas, r: RectF) {
+        val x = r.left + 16f; val w = r.width() - 32f
+        status(c, RectF(x, r.top + 16f, x + w, r.top + 104f), "YOUR DEVICE SUPPORT",
+            when { d == null -> "NOT CHECKED"; d!!.supported -> "SUPPORTED"; else -> "NOT SUPPORTED" }, if (d?.supported == true) green else cyan)
+        status(c, RectF(x, r.top + 116f, x + w, r.top + 204f), "BASIC FILE CHECK",
+            when { d == null -> "WAITING FOR APK"; d!!.zipValid -> "APK CONTAINER VALID"; else -> "INVALID ARCHIVE" }, if (d?.zipValid == true) green else muted)
+        status(c, RectF(x, r.top + 216f, x + w, r.top + 304f), "MALWARE SCAN", "NO ANTIVIRUS ENGINE", muted)
     }
-
-    private fun card(c: Canvas, r: RectF, title: String, value: String, color: Int) {
-        panel(c, r); label(c, title, r.left + 14f, r.top + 24f, 11f, pale, false)
-        label(c, value, r.left + 14f, r.top + 52f, 16f, color, true)
+    private fun status(c: Canvas, r: RectF, title: String, value: String, color: Int) {
+        panel(c, r); text(c, title, r.left + 13f, r.top + 25f, 11f, pale, false)
+        text(c, value, r.left + 13f, r.top + 57f, 16f, color, true, true)
     }
-
-    private fun actions(c: Canvas, w: Float, h: Float) {
-        val y = h - 70f; val total = w - 44f
-        cancel = RectF(22f, y, 22f + total * .42f, y + 50f)
-        install = RectF(cancel.right + 12f, y, w - 22f, y + 50f)
-        button(c, cancel, "CANCEL", false); button(c, install, action, true)
+    private fun buttons(c: Canvas, w: Float, h: Float, wide: Boolean) {
+        val y = h - if (wide) 70f else 52f; val bh = if (wide) 50f else 42f
+        val margin = if (wide) 22f else 16f; val gap = 10f
+        val lw = if (completed) (w - margin * 2 - gap) * .32f else (w - margin * 2 - gap) * .42f
+        secondary = RectF(margin, y, margin + lw, y + bh); primary = RectF(secondary.right + gap, y, w - margin, y + bh)
+        button(c, secondary, if (completed) "DONE" else "CANCEL", false); button(c, primary, action, true)
+        if (busy && progress >= 0f) {
+            val bar = RectF(margin, y - 12f, w - margin, y - 7f)
+            p.style = Paint.Style.FILL; p.color = Color.rgb(12, 40, 54); c.drawRect(bar, p)
+            p.color = cyan; p.setShadowLayer(7f, 0f, 0f, cyan)
+            c.drawRect(bar.left, bar.top, bar.left + bar.width() * progress.coerceIn(0f, 1f), bar.bottom, p); p.clearShadowLayer()
+        }
     }
-
-    private fun button(c: Canvas, r: RectF, title: String, primary: Boolean) {
-        p.style = Paint.Style.FILL; p.color = if (primary) Color.rgb(0, 42, 64) else dark; c.drawRoundRect(r, 4f, 4f, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = if (primary) 3f else 1.5f; p.color = cyan; c.drawRoundRect(r, 4f, 4f, p)
-        label(c, title, r.centerX() - title.length * 5.4f, r.centerY() + 7f, 18f, cyan, true)
+    private fun button(c: Canvas, r: RectF, title: String, main: Boolean) {
+        p.style = Paint.Style.FILL; p.color = if (main) Color.rgb(0, 37, 54) else dark; c.drawRoundRect(r, 3f, 3f, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = if (main) 2.4f else 1.4f; p.color = cyan
+        if (main) p.setShadowLayer(9f, 0f, 0f, cyan)
+        c.drawRoundRect(r, 3f, 3f, p); p.clearShadowLayer()
+        val size = if (r.height() < 45f) 14f else 18f
+        p.style = Paint.Style.FILL; p.textSize = size; p.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        p.color = cyan; c.drawText(title, r.centerX() - p.measureText(title) / 2f, r.centerY() + size / 3f, p)
     }
-
     private fun panel(c: Canvas, r: RectF) {
         p.style = Paint.Style.FILL; p.color = dark; c.drawRect(r, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f; p.color = cyan
-        val shape = Path().apply {
+        val path = Path().apply {
             moveTo(r.left + 13f, r.top); lineTo(r.right - 13f, r.top); lineTo(r.right, r.top + 13f)
             lineTo(r.right, r.bottom - 13f); lineTo(r.right - 13f, r.bottom); lineTo(r.left + 13f, r.bottom)
             lineTo(r.left, r.bottom - 13f); lineTo(r.left, r.top + 13f); close()
         }
-        c.drawPath(shape, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f; p.color = cyan; p.setShadowLayer(7f, 0f, 0f, cyan)
+        c.drawPath(path, p); p.clearShadowLayer()
     }
-
-    private fun label(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean) {
+    private fun text(c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean, glow: Boolean = false) {
         p.style = Paint.Style.FILL; p.color = color; p.textSize = size
         p.typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
-        c.drawText(s, x, y, p)
+        if (glow) p.setShadowLayer(7f, 0f, 0f, color)
+        c.drawText(s, x, y, p); p.clearShadowLayer()
     }
-    private fun stroke(c: Canvas, x1: Float, y1: Float, x2: Float, y2: Float, color: Int) {
+    private fun line(c: Canvas, x1: Float, y1: Float, x2: Float, y2: Float, color: Int) {
         p.style = Paint.Style.STROKE; p.strokeWidth = 1f; p.color = color; c.drawLine(x1, y1, x2, y2, p)
     }
-
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.action == MotionEvent.ACTION_UP) {
-            val scale = min(width / 900f, height / if (width > height) 520f else 760f).coerceAtLeast(.55f)
-            val x = event.x / scale; val y = event.y / scale
-            if (install.contains(x, y)) onInstall?.invoke() else if (cancel.contains(x, y)) onCancel?.invoke()
+            val wide = width > height; val bw = if (wide) 900f else 420f; val bh = if (wide) 520f else 760f
+            val scale = min(width / bw, height / bh)
+            val x = (event.x - (width - bw * scale) / 2f) / scale
+            val y = (event.y - (height - bh * scale) / 2f) / scale
+            if (primary.contains(x, y)) { if (completed) onOpen?.invoke() else if (!busy) onInstall?.invoke() }
+            else if (secondary.contains(x, y)) { if (completed) onDone?.invoke() else if (!busy) onCancel?.invoke() }
         }
         return true
     }

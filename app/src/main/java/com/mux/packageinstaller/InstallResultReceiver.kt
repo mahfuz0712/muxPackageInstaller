@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
-import android.widget.Toast
 
 class InstallResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -15,10 +14,12 @@ class InstallResultReceiver : BroadcastReceiver() {
             val confirmation = intent.getParcelableExtra(Intent.EXTRA_INTENT) as? Intent
             confirmation?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (confirmation != null) context.startActivity(confirmation)
-            return
         }
-        val result = if (status == PackageInstaller.STATUS_SUCCESS) "Installation complete."
-            else "Installation failed: $message"
-        Toast.makeText(context, result, Toast.LENGTH_LONG).show()
+        context.sendBroadcast(
+            Intent(MainActivity.ACTION_INSTALL_STATE).setPackage(context.packageName)
+                .putExtra(MainActivity.EXTRA_STATUS, status)
+                .putExtra(MainActivity.EXTRA_MESSAGE, message)
+                .putExtra(MainActivity.EXTRA_PACKAGE, intent.getStringExtra(MainActivity.EXTRA_PACKAGE))
+        )
     }
 }
