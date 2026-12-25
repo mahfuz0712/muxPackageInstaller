@@ -65,7 +65,7 @@ class InstallerHudView(context: Context) : View(context) {
         canvas.save()
         canvas.translate((width - baseW * scale) / 2f, (height - baseH * scale) / 2f)
         canvas.scale(scale, scale)
-        p.style = Paint.Style.FILL; p.color = Color.rgb(1, 8, 15); canvas.drawRect(0f, 0f, baseW, baseH, p)
+        p.style = Paint.Style.FILL; p.color = Color.TRANSPARENT
         p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = cyan; p.setShadowLayer(13f, 0f, 0f, cyan)
         val frame = Path().apply {
             moveTo(18f, 0f); lineTo(baseW - 18f, 0f); lineTo(baseW, 18f); lineTo(baseW, baseH - 18f)
@@ -138,15 +138,33 @@ class InstallerHudView(context: Context) : View(context) {
         val lw = if (completed) (w - margin * 2 - gap) * .32f else (w - margin * 2 - gap) * .42f
         secondary = RectF(margin, y, margin + lw, y + bh); primary = RectF(secondary.right + gap, y, w - margin, y + bh)
         button(c, secondary, if (completed) "DONE" else "CANCEL", false); button(c, primary, action, true)
-        if (busy && progress >= 0f) {
-            val bar = RectF(margin, y - 12f, w - margin, y - 7f)
-            p.style = Paint.Style.FILL; p.color = Color.rgb(12, 40, 54); c.drawRect(bar, p)
-            p.color = cyan; p.setShadowLayer(7f, 0f, 0f, cyan)
-            c.drawRect(bar.left, bar.top, bar.left + bar.width() * progress.coerceIn(0f, 1f), bar.bottom, p); p.clearShadowLayer()
+        if (busy) {
+            val bar = RectF(margin, y - 30f, w - margin, y - 5f)
+            p.style = Paint.Style.FILL; p.color = Color.argb(70, 0, 180, 220); c.drawRect(bar, p)
+            p.style = Paint.Style.STROKE; p.strokeWidth = 1.4f; p.color = cyan
+            p.setShadowLayer(9f, 0f, 0f, cyan); c.drawRect(bar, p); p.clearShadowLayer()
+            p.style = Paint.Style.FILL; p.color = cyan
+            p.textSize = 12f; p.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            val label = if (headline.contains("UPDAT", true)) "UPDATING" else "INSTALLING"
+            val labelWidth = p.measureText(label)
+            c.drawText(label, bar.centerX() - labelWidth / 2f, bar.centerY() + 4f, p)
+            if (progress >= 0f) {
+                p.color = cyan; p.setShadowLayer(8f, 0f, 0f, cyan)
+                c.drawRect(bar.left + 2f, bar.bottom - 3f,
+                    bar.left + 2f + (bar.width() - 4f) * progress.coerceIn(0f, 1f), bar.bottom - 1f, p)
+                p.clearShadowLayer()
+            } else {
+                val phase = (android.os.SystemClock.uptimeMillis() % 1200L) / 1200f
+                val segment = bar.width() * .28f
+                val left = bar.left + (bar.width() - segment) * phase
+                p.color = cyan; p.setShadowLayer(9f, 0f, 0f, cyan)
+                c.drawRect(left, bar.bottom - 4f, left + segment, bar.bottom - 1f, p); p.clearShadowLayer()
+                postInvalidateDelayed(35L)
+            }
         }
     }
     private fun button(c: Canvas, r: RectF, title: String, main: Boolean) {
-        p.style = Paint.Style.FILL; p.color = if (main) Color.rgb(0, 37, 54) else dark; c.drawRoundRect(r, 3f, 3f, p)
+        p.style = Paint.Style.FILL; p.color = if (main) Color.argb(75, 0, 150, 190) else Color.argb(28, 0, 190, 230); c.drawRoundRect(r, 3f, 3f, p)
         p.style = Paint.Style.STROKE; p.strokeWidth = if (main) 2.4f else 1.4f; p.color = cyan
         if (main) p.setShadowLayer(9f, 0f, 0f, cyan)
         c.drawRoundRect(r, 3f, 3f, p); p.clearShadowLayer()
@@ -155,7 +173,6 @@ class InstallerHudView(context: Context) : View(context) {
         p.color = cyan; c.drawText(title, r.centerX() - p.measureText(title) / 2f, r.centerY() + size / 3f, p)
     }
     private fun panel(c: Canvas, r: RectF) {
-        p.style = Paint.Style.FILL; p.color = dark; c.drawRect(r, p)
         val path = Path().apply {
             moveTo(r.left + 13f, r.top); lineTo(r.right - 13f, r.top); lineTo(r.right, r.top + 13f)
             lineTo(r.right, r.bottom - 13f); lineTo(r.right - 13f, r.bottom); lineTo(r.left + 13f, r.bottom)
