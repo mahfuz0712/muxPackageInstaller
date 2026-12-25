@@ -94,8 +94,8 @@ class InstallerHudView(context: Context) : View(context) {
         status(c, RectF(16f, top + 86f, w, top + 86f + h), "APK FILE INTEGRITY",
             when { d == null -> "WAITING FOR APK"; d!!.zipValid -> "ARCHIVE STRUCTURE VALID"; else -> "INVALID ARCHIVE" }, if (d?.zipValid == true) green else muted)
         status(c, RectF(16f, top + 172f, w, top + 172f + h), "MALWARE SCAN", "NO ANTIVIRUS ENGINE", muted)
-        text(c, headline, 24f, 682f, 12f, cyan, true)
-        text(c, message.take(48), 24f, 701f, 10f, muted, false)
+        text(c, headline, 24f, 654f, 12f, cyan, true)
+        text(c, message.take(48), 24f, 674f, 10f, muted, false)
         buttons(c, 420f, 760f, false)
     }
     private fun packageInfo(c: Canvas, r: RectF, wide: Boolean) {
