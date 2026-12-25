@@ -16,7 +16,7 @@ import java.io.File
 
 data class ApkDetails(
     val name: String, val packageName: String, val version: String,
-    val minAndroid: String, val targetAndroid: String, val size: String,
+    val minAndroid: String, val maxAndroid: String, val targetAndroid: String, val size: String,
     val icon: android.graphics.drawable.Drawable?, val supported: Boolean, val zipValid: Boolean
 )
 
@@ -106,7 +106,7 @@ class MainActivity : Activity() {
                 packageName = pkg.packageName.orEmpty(),
                 version = pkg.versionName ?: "Unknown",
                 minAndroid = "Android ${androidName(minApi)} (API $minApi)",
-                targetAndroid = if (targetApi > 0) "Android ${androidName(targetApi)} (API $targetApi)" else "Not declared",
+                maxAndroid = "Not declared by APK",\n                targetAndroid = if (targetApi > 0) "Android ${androidName(targetApi)} (API $targetApi)" else "Not declared",
                 size = String.format(java.util.Locale.US, "%.1f MB", file.length() / 1048576.0),
                 icon = try { app?.loadIcon(packageManager) } catch (_: Exception) { null },
                 supported = Build.VERSION.SDK_INT >= minApi,
