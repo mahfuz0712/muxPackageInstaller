@@ -12,5 +12,5 @@
   "maximumApi": 37,
   "compileSdk": 37,
   "targetSdk": 37,
-  "build": {"system": "Gradle", "workflow": ".github/workflows/build.yml", "variants": ["debug", "release"], "manualDispatch": true}
+  "build": {"system": "Gradle", "workflow": ".github/workflows/build.yml", "variants": ["debug", "release"], "manualDispatch": true, "installerUi": "responsive-neon-hud", "installFlow": ["installed-app-detection", "staging-progress", "system-confirmation", "open-and-done"]}
 }
