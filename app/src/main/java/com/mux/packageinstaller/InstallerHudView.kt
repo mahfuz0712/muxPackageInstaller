@@ -75,7 +75,7 @@ class InstallerHudView(context: Context) : View(context) {
         label(c, d?.packageName ?: "Open an APK file to begin", tx, y + 55f, 12f, cyan, false)
         label(c, "VERSION  ${d?.version ?: "—"}", tx, y + 82f, 14f, cyan, true)
         stroke(c, x, y + 112f, r.right - 20f, y + 112f, muted)
-        val rows = listOf("MINIMUM ANDROID" to (d?.minAndroid ?: "—"), "TARGET ANDROID" to (d?.targetAndroid ?: "—"), "APK SIZE" to (d?.size ?: "—"))
+        val rows = listOf("MINIMUM ANDROID" to (d?.minAndroid ?: "—"), "MAXIMUM ANDROID" to (d?.maxAndroid ?: "—"), "TARGET ANDROID" to (d?.targetAndroid ?: "—"), "APK SIZE" to (d?.size ?: "—"))
         var yy = y + 145f
         rows.forEach { (a, b) -> label(c, a, x + 4f, yy, 12f, muted, true); label(c, b, x + 178f, yy, 14f, pale, false); yy += 34f }
         if (!wide) { label(c, headline, x, yy + 18f, 14f, cyan, true); label(c, message.take(50), x, yy + 43f, 11f, muted, false) }
