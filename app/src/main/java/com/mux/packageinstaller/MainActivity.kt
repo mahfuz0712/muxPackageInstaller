@@ -89,7 +89,10 @@ class MainActivity : Activity() {
         }
         val filter = IntentFilter(ACTION_INSTALL_STATE)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(stateReceiver, filter, RECEIVER_NOT_EXPORTED)
-        else {\n            @Suppress("DEPRECATION")\n            registerReceiver(stateReceiver, filter)\n        }
+        else {
+            @Suppress("DEPRECATION")
+            registerReceiver(stateReceiver, filter)
+        }
     }
 
     private fun registerSessionProgress() {
