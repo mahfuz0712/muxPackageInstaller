@@ -119,7 +119,6 @@ class InstallerHudView(context: Context) : View(context) {
             text(c, b, r.left + if (wide) 178f else 148f, yy, if (wide) 14f else 11f, pale, false)
             yy += if (wide) 34f else 31f
         }
-        if (d?.installed == true) text(c, "INSTALLED: ${d?.installedVersion}", r.left + 20f, r.bottom - 12f, 10f, green, true)
     }
     private fun statusCards(c: Canvas, r: RectF) {
         val x = r.left + 16f; val w = r.width() - 32f
