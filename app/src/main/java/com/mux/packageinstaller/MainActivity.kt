@@ -69,7 +69,9 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         val current = details ?: return
-        if (current.packageName.isNotBlank() && getInstalledVersion(current.packageName) == current.version) {
+        if (current.packageName.isNotBlank() &&
+            (!current.installed || getInstalledVersion(current.packageName) != current.installedVersion) &&
+            getInstalledVersion(current.packageName) == current.version) {
             hud.setInstalled()
         }
     }
