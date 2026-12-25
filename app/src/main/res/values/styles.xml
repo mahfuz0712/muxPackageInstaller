@@ -7,7 +7,6 @@
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:backgroundDimEnabled">true</item>
-        <item name="android:windowDimAmount">0.78</item>
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:navigationBarColor">#050A10</item>
         <item name="android:statusBarColor">#050A10</item>
