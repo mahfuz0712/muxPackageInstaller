@@ -27,7 +27,7 @@ jobs:
       - uses: android-actions/setup-android@v4
       - name: Install Android SDK and NDK
         run: |
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          # Android 17 (API 37) is distributed through the preview SDK channel.\n          sdkmanager --channel=3 "platform-tools" "platforms;android-37" "build-tools;37.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
           yes | sdkmanager --licenses
       - uses: gradle/actions/setup-gradle@v4
         with:
