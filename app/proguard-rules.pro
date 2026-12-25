@@ -1,0 +1,2 @@
+-keep class com.mux.packageinstaller.InstallResultReceiver { *; }
+-keepclasseswithmembernames class * { native <methods>; }

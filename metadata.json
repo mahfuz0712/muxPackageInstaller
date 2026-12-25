@@ -1,0 +1,16 @@
+{
+  "name": "MUX Package Installer",
+  "slug": "muxPackageInstaller",
+  "version": "1.0.0",
+  "versionCode": 1,
+  "packageName": "com.mux.packageinstaller",
+  "languages": ["Kotlin", "C++"],
+  "platform": "Android",
+  "minimumAndroid": "5.0",
+  "minimumApi": 21,
+  "maximumAndroid": "17",
+  "maximumApi": 37,
+  "compileSdk": 37,
+  "targetSdk": 37,
+  "build": {"system": "Gradle", "workflow": ".github/workflows/build.yml", "variants": ["debug", "release"], "manualDispatch": true}
+}

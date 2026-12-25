@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(muxapkcheck LANGUAGES CXX)
+add_library(muxapkcheck SHARED apk_header.cpp)
+target_compile_features(muxapkcheck PRIVATE cxx_std_17)
+target_compile_options(muxapkcheck PRIVATE -O2 -fvisibility=hidden)
