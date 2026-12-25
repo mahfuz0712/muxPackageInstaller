@@ -65,6 +65,16 @@ class MainActivity : Activity() {
         super.onConfigurationChanged(config); sizeModal(); hud.invalidate()
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); handleIntent(intent) }
+
+    override fun onResume() {
+        super.onResume()
+        val current = details ?: return
+        if (current.packageName.isNotBlank() &&
+            (!current.installed || getInstalledVersion(current.packageName) != current.installedVersion) &&
+            getInstalledVersion(current.packageName) == current.version) {
+            hud.setInstalled()
+        }
+    }
     override fun onDestroy() {
         sessionCallback?.let { packageManager.packageInstaller.unregisterSessionCallback(it) }
         stateReceiver?.let { unregisterReceiver(it) }
@@ -82,7 +92,7 @@ class MainActivity : Activity() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.getIntExtra(EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                     PackageInstaller.STATUS_SUCCESS -> hud.setInstalled()
-                    PackageInstaller.STATUS_PENDING_USER_ACTION -> hud.setWaitingForConfirmation()
+                    PackageInstaller.STATUS_PENDING_USER_ACTION -> hud.setInstalling(-1f, if (details?.installed == true) "UPDATING" else "INSTALLING")
                     else -> hud.setFailure(intent.getStringExtra(EXTRA_MESSAGE).orEmpty().ifBlank { "Android could not install this package." })
                 }
             }
@@ -196,7 +206,7 @@ class MainActivity : Activity() {
                         }
                         session.fsync(output)
                     }
-                    runOnUiThread { hud.setWaitingForConfirmation() }
+                    runOnUiThread { hud.setInstalling(-1f, if (d.installed) "UPDATING" else "INSTALLING") }
                     val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
                     val callback = PendingIntent.getBroadcast(this, sessionId,
                         Intent(this, InstallResultReceiver::class.java).setAction("com.mux.packageinstaller.INSTALL_RESULT")
