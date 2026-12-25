@@ -8,7 +8,7 @@ android {
     ndkVersion = "28.2.13676358"
     defaultConfig {
         applicationId = "com.mux.packageinstaller"
-        minSdk = 21
+        minSdk = 24
         targetSdk = 37
         versionCode = 1
         versionName = "1.0.0"
