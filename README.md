@@ -5,7 +5,7 @@ A lightweight Android APK inspection and installation app with a JARVIS-inspired
 - Version: 1.0.0
 - Package: com.mux.packageinstaller
 - Languages: Kotlin + C++
-- Minimum Android: 5.0 (API 21)
+- Minimum Android: 7.0 (API 24)
 - Maximum target range: Android 17 (API 37)
 
 ## Features
@@ -27,4 +27,4 @@ Open in Android Studio or run gradle assembleDebug / gradle assembleRelease.
 
 GitHub Actions supports manual builds from Actions → Build Android APK → Run workflow. Choose debug or release; the APK is uploaded as an artifact.
 
-The project targets API 37 for Android 17 while retaining API 21 as its minimum. Vendor-modified Android builds still require device testing.
+The project targets API 37 for Android 17 while retaining API 24 (Android 7.0) as its minimum. Vendor-modified Android builds still require device testing.
