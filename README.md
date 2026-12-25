@@ -14,7 +14,11 @@ A lightweight Android APK inspection and installation app with a JARVIS-inspired
 - APK name, package ID, version, icon, minimum SDK, target SDK and file size.
 - Basic device API compatibility check.
 - Native C++ ZIP signature sanity check.
-- Detects already-installed packages and switches the primary action to UPDATE.\n- Shows APK staging progress and Android installation result.\n- Offers OPEN and DONE actions after a successful install.\n- Custom cyan HUD launcher icon and glowing responsive portrait/landscape interface.\n- Installation through Android PackageInstaller sessions.
+- Detects already-installed packages and switches the primary action to UPDATE.
+- Shows APK staging progress and Android installation result.
+- Offers OPEN and DONE actions after a successful install.
+- Custom cyan HUD launcher icon and glowing responsive portrait/landscape interface.
+- Installation through Android PackageInstaller sessions.
 - No third-party UI toolkit and no network permission.
 
 ## Security
