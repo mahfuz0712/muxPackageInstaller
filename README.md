@@ -2,7 +2,7 @@
 
 A lightweight Android APK inspection and installation app with a JARVIS-inspired cyan HUD.
 
-- Version: 1.1.0
+- Version: 1.0.0
 - Package: com.mux.packageinstaller
 - Languages: Kotlin + C++
 - Minimum Android: 7.0 (API 24)
@@ -17,11 +17,13 @@ A lightweight Android APK inspection and installation app with a JARVIS-inspired
 - Honest install states: preparing, awaiting confirmation, installing, result.
 - Android shows its own confirmation dialog; a normal app cannot remove it.
 - APK bundles and split APKs are rejected with a reason (not supported yet).
-- No antivirus engine: the app always reports NOT SCANNED.
+- APK SHA-256 fingerprint and signing certificate fingerprint.
 
-## Security
+## Inspection is not antivirus
 
-The native check only validates the APK ZIP container signature. It is not an antivirus scanner and cannot determine whether an APK contains malware. The interface reports this honestly as NOT SCANNED. Android may show its own confirmation or security UI; this app does not bypass platform protections.
+MUX Package Installer does **not** include antivirus scanning or malware detection, to stay lightweight.
+
+It inspects the package: ZIP structure, Android manifest, version and compatibility, signing certificate and SHA-256 fingerprint. These show what a file is and whether it matches what you expect. They do not show that it is safe, so install APKs only from sources you trust.
 
 ## Build
 

@@ -11,6 +11,7 @@ import com.mux.packageinstaller.core.Assessment
 import com.mux.packageinstaller.core.BinaryManifest
 import com.mux.packageinstaller.core.DeviceFacts
 import com.mux.packageinstaller.core.ManifestInfo
+import com.mux.packageinstaller.core.SignatureState
 import com.mux.packageinstaller.core.assess
 import com.mux.packageinstaller.core.compareSigners
 import java.io.File
@@ -32,6 +33,10 @@ data class ApkDetails(
     val sizeBytes: Long,
     val icon: Drawable?,
     val assessment: Assessment,
+    val sha256: String? = null,
+    /** SHA-256 of the signing certificate. */
+    val signerSha256: String? = null,
+    val signature: SignatureState = SignatureState.UNKNOWN,
 )
 
 class InspectionException(message: String) : Exception(message)
@@ -46,14 +51,16 @@ object ApkInspector {
         val file = File(dir, "${UUID.randomUUID()}.apk")
         var keep = false
         try {
-            copy(context, uri, file, cancelled)
-            return read(context, file).also { keep = true }
+            val sha256 = copy(context, uri, file, cancelled)
+            return read(context, file).copy(sha256 = sha256).also { keep = true }
         } finally {
             if (!keep) file.delete()
         }
     }
 
-    private fun copy(context: Context, uri: Uri, file: File, cancelled: () -> Boolean) {
+    /** Copies the APK and returns the SHA-256 of exactly the bytes that were copied. */
+    private fun copy(context: Context, uri: Uri, file: File, cancelled: () -> Boolean): String {
+        val digest = MessageDigest.getInstance("SHA-256")
         val input = context.contentResolver.openInputStream(uri) ?: throw InspectionException("Unable to read this file.")
         input.use { source ->
             file.outputStream().use { target ->
@@ -65,9 +72,11 @@ object ApkInspector {
                     // Keep headroom: Android needs room for its own copy of the APK.
                     if (file.parentFile!!.usableSpace < 64L * 1024 * 1024) throw InspectionException("Not enough storage.")
                     target.write(buffer, 0, count)
+                    digest.update(buffer, 0, count)
                 }
             }
         }
+        return hex(digest.digest())
     }
 
     private fun read(context: Context, file: File): ApkDetails {
@@ -117,6 +126,7 @@ object ApkInspector {
             .filter { it.name != null && it.flags and android.content.pm.FeatureInfo.FLAG_REQUIRED != 0 }
             .map { it.name }
             .filterNot { pm.hasSystemFeature(it) }
+        val current = signers(info, history = false)
         val facts = ApkFacts(
             minSdk = app.minSdkVersion,
             targetSdk = app.targetSdkVersion,
@@ -127,7 +137,7 @@ object ApkInspector {
             installedVersionCode = installed?.let { versionCode(it) },
             signature = compareSigners(
                 installed?.let { signers(it, history = false) },
-                signers(info, history = false),
+                current,
                 signers(info, history = true),
             ),
         )
@@ -143,20 +153,29 @@ object ApkInspector {
             targetSdk = facts.targetSdk,
             sizeBytes = file.length(),
             icon = runCatching { app.loadIcon(pm) }.getOrNull(),
-            assessment = assess(facts, device()),
+            assessment = assess(facts, device()).let {
+                // Only warn: some Android versions do not expose certificates of a file.
+                if (current.isEmpty() && installed == null) {
+                    it.copy(warnings = it.warnings + "No readable signature; Android rejects unsigned APKs.")
+                } else it
+            },
+            signerSha256 = current.minOrNull(),
+            signature = facts.signature,
         )
     }
 
     private fun unsupported(file: File, packageName: String, minSdk: Int, abis: Set<String>): ApkDetails {
         val facts = ApkFacts(
             minSdk, minSdk, abis, emptyList(), false, 0, null,
-            com.mux.packageinstaller.core.SignatureState.NOT_INSTALLED,
+            SignatureState.NOT_INSTALLED,
         )
         return ApkDetails(
             file, packageName, packageName, "Unknown", 0, null, minSdk, null, minSdk,
             file.length(), null, assess(facts, device()),
         )
     }
+
+    private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
 
     private fun device() = DeviceFacts(Build.VERSION.SDK_INT, Build.SUPPORTED_ABIS.toList())
 
@@ -189,6 +208,6 @@ object ApkInspector {
             info.signatures
         }
         val sha = MessageDigest.getInstance("SHA-256")
-        return signatures.orEmpty().map { s -> sha.digest(s.toByteArray()).joinToString("") { "%02x".format(it) } }.toSet()
+        return signatures.orEmpty().map { hex(sha.digest(it.toByteArray())) }.toSet()
     }
 }

@@ -23,6 +23,9 @@ class HudScreenshotTest {
     private val sample = ApkDetails(
         File("sample.apk"), "Example App", "com.example.application", "1.0.0", 1, null, 26, null, 35,
         26_004_684, null, Assessment(Relation.NEW, emptyList(), emptyList(), true),
+        sha256 = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        signerSha256 = "60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752",
+        signature = com.mux.packageinstaller.core.SignatureState.NOT_INSTALLED,
     )
     private val blocked = sample.copy(
         name = "A very long application name that cannot possibly fit",
