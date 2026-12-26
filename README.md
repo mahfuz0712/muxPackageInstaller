@@ -1,56 +1,86 @@
 # MUX Package Installer
 
-A lightweight Android APK inspection and installation app with a JARVIS-inspired cyan HUD.
+**Know what you are installing before you install it.**
 
-- Version: 1.0.0
-- Package: com.mux.packageinstaller
-- Languages: Kotlin + C++
-- Minimum Android: 7.0 (API 24)
-- Maximum target range: Android 17 (API 37)
+MUX Package Installer is a small Android app that opens an APK file, shows you what is inside it, and then installs it, all in one neon-cyan MUX window that works in portrait and landscape.
 
-## Features
+## What problem does it solve?
 
-- Floating MUX HUD window for landscape and portrait.
-- APK name, package ID, version, icon, minimum and target Android, size.
-- Device check: Android version, CPU ABI, target SDK.
-- Update, reinstall, downgrade and signature mismatch detection.
-- Honest install states: preparing, awaiting confirmation, installing, result.
-- Android shows its own confirmation dialog; a normal app cannot remove it.
-- APK bundles and split APKs are rejected with a reason (not supported yet).
-- APK SHA-256 fingerprint and signing certificate fingerprint.
+When you open an APK with Android's built-in installer, you usually see little more than a name and an **Install** button. It is hard to tell:
 
-## Inspection is not antivirus
+- Is this a new app, an update, or an older version?
+- Will it even run on my device?
+- Is it signed by the same developer as the app I already have?
+- Is this exactly the file the developer published?
 
-MUX Package Installer does **not** include antivirus scanning or malware detection, to stay lightweight.
+MUX Package Installer answers these before you press **Install**.
 
-It inspects the package: ZIP structure, Android manifest, version and compatibility, signing certificate and SHA-256 fingerprint. These show what a file is and whether it matches what you expect. They do not show that it is safe, so install APKs only from sources you trust.
+## When is it useful?
 
-## Editions
-
-One branch, two Gradle flavors with the same version:
-
-| Edition | Flavor | Own code | Workflow |
-| --- | --- | --- | --- |
-| Standard | `standard` | `app/src/standard/` | Build Android APK |
-| TB-X505X System | `tbx505x` | `app/src/tbx505x/`, [`system/`](system/README.md) | TB-X505X System Edition |
-
-Everything else lives in `app/src/main/`.
-
-## Build
-
-Run `./gradlew assembleStandardDebug` or `./gradlew testStandardDebugUnitTest`. Replace `Standard` with `Tbx505x` for the system edition.
-
-GitHub Actions: Actions → Build Android APK → Run workflow, then choose debug or release.
-
-### Signing
-
-Add these repository secrets so that builds share one key and can update each other. Without them a release APK is unsigned and cannot be installed.
-
-| Secret | Value |
+| You want to… | What the app shows you |
 | --- | --- |
-| `MUX_KEYSTORE_BASE64` | the keystore file, Base64 encoded |
-| `MUX_KEYSTORE_PASSWORD` | keystore password |
-| `MUX_KEY_ALIAS` | key alias |
-| `MUX_KEY_PASSWORD` | key password |
+| Install an APK you downloaded | Name, package ID, version, icon and size |
+| Update an app | Whether it is an update, a reinstall or a downgrade |
+| Check that your device can run it | Minimum and target Android, processor type, supported or not |
+| Spot a changed or repackaged app | A warning when the signer differs from your installed app |
+| Verify a download | The SHA-256 fingerprint, to compare with the one the publisher gives |
 
-Never commit the keystore to this public repository.
+## Important: this is not an antivirus
+
+The app does **not** scan for viruses or malware. It describes a file; it cannot tell you the file is safe. Install APKs only from sources you trust.
+
+## Requirements
+
+- Android 7.0 or newer
+
+## How to install
+
+1. On your phone or tablet, open the [Releases page](https://github.com/mahfuz0712/muxPackageInstaller/releases/latest).
+2. Download the `.apk` file.
+3. Open the downloaded file.
+4. If Android blocks it, tap **Settings** and allow installs from the app you opened it with (your browser or file manager).
+5. Tap **Install**.
+
+If Android says the app cannot be installed because it conflicts with an existing one, uninstall the old copy first and try again.
+
+## How to use
+
+1. Open an APK from your file manager and choose **MUX Package Installer**, or open the app and tap **SELECT APK**.
+2. Read the details, the device support result and the installation notes.
+3. Tap **INSTALL** (or **UPDATE** / **REINSTALL**).
+4. The first time, allow MUX Package Installer to install apps, then return to it.
+5. Confirm in Android's own dialog. Android requires this step for normal apps.
+6. Tap **OPEN** to start the app, or **DONE** to finish.
+
+## Limitations
+
+- Split APKs and bundles (`.apks`, `.xapk`, `.apkm`, `.aab`) are not supported yet.
+- Android will not install an older version over a newer one, or an update signed by a different developer.
+
+## TB-X505X System Edition
+
+A separate edition for the **Lenovo Tab M10 HD (TB-X505X)** on Android 10. It runs as a system app, so tapping **INSTALL** installs right away, without Android's confirmation dialog.
+
+> **For advanced users only.** It has not been tested on the tablet yet. It changes the system, and a mistake can stop the tablet from starting. Back up your data first.
+
+With a rooted tablet (Magisk):
+
+1. Get the file ending in `-magisk.zip` for this edition.
+2. In the Magisk app, go to **Modules → Install from storage** and choose the file.
+3. Restart the tablet.
+
+To remove it, delete the module in Magisk and restart. A factory reset also removes it.
+
+## Who made it, and why?
+
+MUX Package Installer is made by **Mohammad Mahfuz Rahman** ([@mahfuz0712](https://github.com/mahfuz0712)).
+
+The goal is an installer that looks and feels like the MUX design, stays lightweight, and tells you clearly what is about to be installed.
+
+## Support
+
+Found a problem or have an idea? [Open an issue](https://github.com/mahfuz0712/muxPackageInstaller/issues) and include your device model, Android version and what happened.
+
+## License
+
+[GNU General Public License v3.0](LICENSE)
