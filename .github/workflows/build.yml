@@ -66,10 +66,3 @@ jobs:
           name: ui-screenshots
           path: app/build/screenshots/*.png
           retention-days: 14
-      - name: TEMP print screenshots
-        run: |
-          pip install -q pillow
-          for f in app/build/screenshots/*.png; do
-            n=$(basename "$f" .png)
-            python3 -c "import sys,io,base64;from PIL import Image;b=io.BytesIO();Image.open(sys.argv[1]).convert('RGB').save(b,'JPEG',quality=70);print(base64.b64encode(b.getvalue()).decode())" "$f" | fold -w 3000 | sed "s/^/SHOT $n /"
-          done
