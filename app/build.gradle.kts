@@ -10,8 +10,8 @@ android {
         applicationId = "com.mux.packageinstaller"
         minSdk = 24
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 1
+        versionName = "1.0.0"
         externalNativeBuild { cmake { cppFlags += "-std=c++17 -O2" } }
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }

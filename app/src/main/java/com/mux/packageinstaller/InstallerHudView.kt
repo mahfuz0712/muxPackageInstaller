@@ -14,6 +14,7 @@ import android.view.MotionEvent
 import android.view.View
 import com.mux.packageinstaller.core.Phase
 import com.mux.packageinstaller.core.Relation
+import com.mux.packageinstaller.core.SignatureState
 import com.mux.packageinstaller.core.androidLabel
 import java.util.Locale
 import kotlin.math.min
@@ -31,7 +32,7 @@ class InstallerHudView(context: Context) : View(context) {
         private val RED = Color.rgb(255, 92, 100)
     }
 
-    private enum class Icon { PHONE, SHIELD, INFO, ANDROID, DISK, CANCEL, DOWNLOAD, CHECK, OPEN }
+    private enum class Icon { PHONE, HASH, INFO, ANDROID, DISK, CANCEL, DOWNLOAD, CHECK, OPEN }
 
     var onPrimary: (() -> Unit)? = null
     var onSecondary: (() -> Unit)? = null
@@ -78,18 +79,18 @@ class InstallerHudView(context: Context) : View(context) {
 
     private fun landscape(c: Canvas) {
         info(c, RectF(28f, 112f, 556f, 472f), true)
-        card(c, RectF(580f, 112f, 932f, 218f), 0)
-        card(c, RectF(580f, 230f, 932f, 336f), 1)
-        card(c, RectF(580f, 348f, 932f, 472f), 2)
+        supportCard(c, RectF(580f, 112f, 932f, 218f))
+        fingerprintCard(c, RectF(580f, 230f, 932f, 352f))
+        infoCard(c, RectF(580f, 364f, 932f, 472f))
         statusLine(c, RectF(28f, 480f, 932f, 510f))
         buttons(c, RectF(28f, 518f, 370f, 580f), RectF(470f, 518f, 932f, 580f))
     }
 
     private fun portrait(c: Canvas) {
         info(c, RectF(16f, 92f, 404f, 398f), false)
-        card(c, RectF(16f, 408f, 404f, 498f), 0)
-        card(c, RectF(16f, 506f, 404f, 596f), 1)
-        card(c, RectF(16f, 604f, 404f, 706f), 2)
+        supportCard(c, RectF(16f, 408f, 404f, 498f))
+        fingerprintCard(c, RectF(16f, 506f, 404f, 612f))
+        infoCard(c, RectF(16f, 620f, 404f, 706f))
         statusLine(c, RectF(16f, 712f, 404f, 738f))
         buttons(c, RectF(16f, 746f, 166f, 796f), RectF(176f, 746f, 404f, 796f))
     }
@@ -195,57 +196,64 @@ class InstallerHudView(context: Context) : View(context) {
         }
     }
 
-    /** 0 = device support, 1 = security scan, 2 = installation info. */
-    private fun card(c: Canvas, r: RectF, index: Int) {
+    private fun supportCard(c: Canvas, r: RectF) {
+        val supported = state.details?.assessment?.deviceSupported
+        val color = when (supported) { null -> MUTED; true -> GREEN; false -> RED }
+        cardBase(c, r, Icon.PHONE, "Your Device Support", color)
+        val x = r.left + 76f
+        val value = when (supported) { null -> "NOT CHECKED"; true -> "SUPPORTED"; false -> "NOT SUPPORTED" }
+        text(c, value, x, r.top + 56f, 20f, color, true, glow = true, max = r.right - x - 48f)
+        text(c, androidLabel(android.os.Build.VERSION.SDK_INT), x, r.top + 78f, 12f, PALE, max = r.right - x - 12f)
+        val bx = r.right - 28f
+        val by = r.centerY() - 4f
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 3f
+        paint.color = color
+        c.drawCircle(bx, by, 15f, paint)
+        if (color == GREEN) icon(c, Icon.CHECK, bx, by, 20f, color)
+        else text(c, if (color == MUTED) "?" else "!", bx - 4f, by + 7f, 20f, color, true)
+    }
+
+    /** Identifies the file and its signer. It says nothing about whether the app is safe. */
+    private fun fingerprintCard(c: Canvas, r: RectF) {
         val d = state.details
-        val title: String
-        var value = ""
-        var note: String
-        var color: Int
-        val kind: Icon
-        when (index) {
-            0 -> {
-                title = "Your Device Support"
-                kind = Icon.PHONE
-                val supported = d?.assessment?.deviceSupported
-                value = when (supported) { null -> "NOT CHECKED"; true -> "SUPPORTED"; false -> "NOT SUPPORTED" }
-                color = when (supported) { null -> MUTED; true -> GREEN; false -> RED }
-                note = androidLabel(android.os.Build.VERSION.SDK_INT)
-            }
-            1 -> {
-                title = "Virus Scan Result"
-                kind = Icon.SHIELD
-                value = "NOT SCANNED"
-                color = AMBER
-                note = "No antivirus engine in this app."
-            }
-            else -> {
-                title = "Installation Info"
-                kind = Icon.INFO
-                color = CYAN
-                note = installInfo()
-                if (d != null && d.assessment.blockers.isNotEmpty()) color = RED
-                else if (d != null && d.assessment.warnings.isNotEmpty()) color = AMBER
-            }
+        val color = if (d?.signature == SignatureState.MISMATCH) RED else CYAN
+        cardBase(c, r, Icon.HASH, "APK Fingerprint", color)
+        val x = r.left + 76f
+        val room = r.right - x - 12f
+        val signer = when (d?.signature) {
+            null -> "No APK selected"
+            SignatureState.MATCH -> "Signer matches installed app"
+            SignatureState.MISMATCH -> "Signer differs from installed app"
+            SignatureState.UNKNOWN -> "Signature not readable"
+            SignatureState.NOT_INSTALLED -> d.signerSha256?.let { "Signer ${it.take(16)}…" } ?: "Signature not readable"
         }
+        text(c, signer, x, r.top + 48f, 13f, color, true, max = room)
+        val hash = d?.sha256 ?: return
+        text(c, "SHA-256", x, r.top + 66f, 11f, MUTED, max = room)
+        hash.chunked(32).forEachIndexed { index, part ->
+            text(c, part, x, r.top + 82f + index * 15f, 11f, PALE, max = room, mono = true)
+        }
+    }
+
+    private fun infoCard(c: Canvas, r: RectF) {
+        val a = state.details?.assessment
+        val color = when {
+            a == null -> CYAN
+            a.blockers.isNotEmpty() -> RED
+            a.warnings.isNotEmpty() -> AMBER
+            else -> CYAN
+        }
+        cardBase(c, r, Icon.INFO, "Installation Info", color)
+        val x = r.left + 76f
+        wrapped(c, installInfo(), x, r.top + 46f, 13f, PALE, r.right - x - 14f, ((r.height() - 42f) / 17f).toInt())
+    }
+
+    private fun cardBase(c: Canvas, r: RectF, kind: Icon, title: String, color: Int) {
         panel(c, r, 14f, color, 120)
         icon(c, kind, r.left + 38f, r.centerY(), 42f, if (color == MUTED) CYAN else color)
         val x = r.left + 76f
-        val room = r.right - x - if (index == 2) 14f else 48f
-        text(c, title, x, r.top + 26f, 14f, PALE, true, max = room)
-        if (index == 2) {
-            wrapped(c, note, x, r.top + 48f, 13f, PALE, r.right - x - 14f, ((r.height() - 46f) / 17f).toInt())
-        } else {
-            text(c, value, x, r.top + 56f, 20f, color, true, glow = true, max = room)
-            text(c, note, x, r.top + 78f, 12f, PALE, max = r.right - x - 12f)
-            val bx = r.right - 28f
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = 3f
-            paint.color = color
-            c.drawCircle(bx, r.centerY() - 4f, 15f, paint)
-            if (color == GREEN) icon(c, Icon.CHECK, bx, r.centerY() - 4f, 20f, color)
-            else text(c, if (color == MUTED) "?" else "!", bx - 4f, r.centerY() + 3f, 20f, color, true)
-        }
+        text(c, title, x, r.top + 26f, 14f, PALE, true, max = r.right - x - 14f)
     }
 
     private fun installInfo(): String {
@@ -388,11 +396,11 @@ class InstallerHudView(context: Context) : View(context) {
         c.drawLine(x1, y1, x2, y2, paint)
     }
 
-    private fun prepareText(size: Float, color: Int, bold: Boolean) {
+    private fun prepareText(size: Float, color: Int, bold: Boolean, mono: Boolean = false) {
         paint.style = Paint.Style.FILL
         paint.color = color
         paint.textSize = size
-        paint.typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+        paint.typeface = Typeface.create(if (mono) "monospace" else "sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
     }
 
     private fun ellipsize(s: String, max: Float): String {
@@ -404,9 +412,9 @@ class InstallerHudView(context: Context) : View(context) {
 
     private fun text(
         c: Canvas, s: String, x: Float, y: Float, size: Float, color: Int,
-        bold: Boolean = false, glow: Boolean = false, max: Float = Float.MAX_VALUE,
+        bold: Boolean = false, glow: Boolean = false, max: Float = Float.MAX_VALUE, mono: Boolean = false,
     ) {
-        prepareText(size, color, bold)
+        prepareText(size, color, bold, mono)
         if (glow) paint.setShadowLayer(8f, 0f, 0f, color)
         c.drawText(ellipsize(s, max), x, y, paint)
         paint.clearShadowLayer()
@@ -471,17 +479,7 @@ class InstallerHudView(context: Context) : View(context) {
                 c.drawRoundRect(cx - 7 * u, cy - 11 * u, cx + 7 * u, cy + 11 * u, 3 * u, 3 * u, paint)
                 l(-2f, 7.5f, 2f, 7.5f)
             }
-            Icon.SHIELD -> {
-                path.reset()
-                path.moveTo(cx, cy - 12 * u)
-                path.lineTo(cx + 10 * u, cy - 8 * u)
-                path.quadTo(cx + 10 * u, cy + 7 * u, cx, cy + 12 * u)
-                path.quadTo(cx - 10 * u, cy + 7 * u, cx - 10 * u, cy - 8 * u)
-                path.close()
-                stroke(c, color, 2.4f * u, 0f)
-                l(0f, -5f, 0f, 2f)
-                l(0f, 5.5f, 0f, 6f)
-            }
+            Icon.HASH -> { l(-4f, -10f, -6f, 10f); l(6f, -10f, 4f, 10f); l(-10f, -4f, 10f, -4f); l(-10f, 4f, 10f, 4f) }
             Icon.INFO -> { ring(11f); l(0f, -1f, 0f, 6f); l(0f, -6f, 0f, -5.5f) }
             Icon.ANDROID -> {
                 paint.style = Paint.Style.FILL

@@ -1,0 +1,52 @@
+name: TB-X505X System Edition
+on:
+  push:
+    branches: [tb-x505x]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      # Always the system edition, whichever branch the run was started from.
+      - uses: actions/checkout@v4
+        with:
+          ref: tb-x505x
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+      - name: Install Android SDK tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "platform-tools" "build-tools;37.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare signing key
+        env:
+          MUX_KEYSTORE_BASE64: ${{ secrets.MUX_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$MUX_KEYSTORE_BASE64" ]; then
+            echo "$MUX_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/mux.keystore"
+            echo "MUX_KEYSTORE_FILE=$RUNNER_TEMP/mux.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing secrets: the build is only checked, nothing is packaged."
+          fi
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+      - name: Build release APK
+        env:
+          MUX_KEYSTORE_PASSWORD: ${{ secrets.MUX_KEYSTORE_PASSWORD }}
+          MUX_KEY_ALIAS: ${{ secrets.MUX_KEY_ALIAS }}
+          MUX_KEY_PASSWORD: ${{ secrets.MUX_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --stacktrace
+      - name: Check permissions and package
+        run: bash system/package.sh
+      - name: Upload system package
+        uses: actions/upload-artifact@v4
+        with:
+          name: MUX-Package-Installer-TB-X505X
+          path: dist/*
+          if-no-files-found: ignore
+          retention-days: 14
