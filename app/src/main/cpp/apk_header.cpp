@@ -1,6 +1,6 @@
 #include <jni.h>
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_mux_packageinstaller_MainActivity_nativeHasZipSignature(JNIEnv* env, jobject, jbyteArray prefix) {
+Java_com_mux_packageinstaller_NativeCheck_nativeHasZipSignature(JNIEnv* env, jobject, jbyteArray prefix) {
     if (!prefix || env->GetArrayLength(prefix) < 4) return JNI_FALSE;
     jbyte b[4]{};
     env->GetByteArrayRegion(prefix, 0, 4, b);

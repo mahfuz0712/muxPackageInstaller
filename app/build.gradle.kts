@@ -10,21 +10,40 @@ android {
         applicationId = "com.mux.packageinstaller"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         externalNativeBuild { cmake { cppFlags += "-std=c++17 -O2" } }
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
+    // One fixed key lets new builds update old ones. CI provides it from repository secrets.
+    val keystore = System.getenv("MUX_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+    signingConfigs {
+        if (keystore != null) create("mux") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("MUX_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("MUX_KEY_ALIAS")
+            keyPassword = System.getenv("MUX_KEY_PASSWORD")
+        }
+    }
     buildTypes {
-        debug { applicationIdSuffix = ".debug" }
+        debug {
+            applicationIdSuffix = ".debug"
+            signingConfigs.findByName("mux")?.let { signingConfig = it }
+        }
         release {
+            signingConfig = signingConfigs.findByName("mux")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+    testOptions { unitTests { isIncludeAndroidResources = true } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     packaging { jniLibs { useLegacyPackaging = false }; resources { excludes += setOf("/META-INF/AL2.0", "/META-INF/LGPL2.1") } }
 }
-dependencies { implementation("androidx.core:core-ktx:1.17.0") }
+dependencies {
+    implementation("androidx.core:core-ktx:1.17.0")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.15.1")
+}

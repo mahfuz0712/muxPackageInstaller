@@ -1,14 +1,7 @@
 package com.mux.packageinstaller
 
 import android.app.Activity
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
-import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.content.pm.PackageInfo
-import android.content.pm.PackageManager
-import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -16,32 +9,12 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.Toast
-import java.io.File
-
-data class ApkDetails(
-    val name: String, val packageName: String, val version: String,
-    val minAndroid: String, val maxAndroid: String, val targetAndroid: String, val size: String,
-    val icon: android.graphics.drawable.Drawable?, val supported: Boolean, val zipValid: Boolean,
-    val installed: Boolean, val installedVersion: String?
-)
+import com.mux.packageinstaller.core.Phase
 
 class MainActivity : Activity() {
     private lateinit var hud: InstallerHudView
-    private var apkFile: File? = null
-    private var details: ApkDetails? = null
-    private var activeSessionId = -1
-    private var sessionCallback: PackageInstaller.SessionCallback? = null
-    private var stateReceiver: BroadcastReceiver? = null
-    external fun nativeHasZipSignature(prefix: ByteArray): Boolean
-
-    companion object {
-        init { System.loadLibrary("muxapkcheck") }
-        private const val PICK_APK = 41
-        const val ACTION_INSTALL_STATE = "com.mux.packageinstaller.INSTALL_STATE"
-        const val EXTRA_STATUS = "status"
-        const val EXTRA_MESSAGE = "message"
-        const val EXTRA_PACKAGE = "package"
-    }
+    private var installAfterPermission = false
+    private val observer: (UiState) -> Unit = { hud.render(it) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,190 +22,148 @@ class MainActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         window.setDimAmount(0.78f)
         window.setGravity(Gravity.CENTER)
+        InstallRepository.init(this)
+        installAfterPermission = savedInstanceState?.getBoolean(KEY_PENDING) ?: false
+
         hud = InstallerHudView(this)
-        hud.onInstall = { if (details == null) pickApk() else installApk() }
-        hud.onCancel = { finish() }
-        hud.onOpen = { openInstalledApp() }
-        hud.onDone = { finish() }
+        hud.onPrimary = { primaryAction() }
+        hud.onSecondary = { secondaryAction() }
+        hud.onClose = { close() }
         setContentView(hud)
         sizeModal()
-        registerInstallStateReceiver()
-        registerSessionProgress()
-        handleIntent(intent)
+        if (savedInstanceState == null) handleIntent(intent)
     }
 
-    override fun onConfigurationChanged(config: android.content.res.Configuration) {
-        super.onConfigurationChanged(config); sizeModal(); hud.invalidate()
+    override fun onStart() {
+        super.onStart()
+        InstallRepository.listener = observer
+        hud.render(InstallRepository.state)
     }
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); handleIntent(intent) }
 
     override fun onResume() {
         super.onResume()
-        val current = details ?: return
-        if (current.packageName.isNotBlank() &&
-            (!current.installed || getInstalledVersion(current.packageName) != current.installedVersion) &&
-            getInstalledVersion(current.packageName) == current.version) {
-            hud.setInstalled()
+        InstallRepository.reconcileSoon()
+        if (installAfterPermission && canInstall()) {
+            installAfterPermission = false
+            InstallRepository.install()
         }
     }
+
+    override fun onStop() {
+        // A newer instance may already be listening; only remove our own.
+        if (InstallRepository.listener === observer) InstallRepository.listener = null
+        super.onStop()
+    }
+
     override fun onDestroy() {
-        sessionCallback?.let { packageManager.packageInstaller.unregisterSessionCallback(it) }
-        stateReceiver?.let { unregisterReceiver(it) }
+        if (isFinishing && InstallRepository.listener == null) InstallRepository.reset()
         super.onDestroy()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(KEY_PENDING, installAfterPermission)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onConfigurationChanged(config: android.content.res.Configuration) {
+        super.onConfigurationChanged(config)
+        sizeModal()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    /** The window takes the design's aspect ratio, so nothing is letterboxed. */
     private fun sizeModal() {
-        val m = resources.displayMetrics
-        val wide = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        window.setLayout((m.widthPixels * .96f).toInt(), (m.heightPixels * if (wide) .88f else .80f).toInt())
-    }
-
-    private fun registerInstallStateReceiver() {
-        stateReceiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                when (intent.getIntExtra(EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
-                    PackageInstaller.STATUS_SUCCESS -> hud.setInstalled()
-                    PackageInstaller.STATUS_PENDING_USER_ACTION -> hud.setInstalling(-1f, if (details?.installed == true) "UPDATING" else "INSTALLING")
-                    else -> hud.setFailure(intent.getStringExtra(EXTRA_MESSAGE).orEmpty().ifBlank { "Android could not install this package." })
-                }
-            }
-        }
-        val filter = IntentFilter(ACTION_INSTALL_STATE)
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(stateReceiver, filter, RECEIVER_NOT_EXPORTED)
-        else {
-            @Suppress("DEPRECATION")
-            registerReceiver(stateReceiver, filter)
-        }
-    }
-
-    private fun registerSessionProgress() {
-        sessionCallback = object : PackageInstaller.SessionCallback() {
-            override fun onCreated(sessionId: Int) {}
-            override fun onBadgingChanged(sessionId: Int) {}
-            override fun onActiveChanged(sessionId: Int, active: Boolean) {}
-            override fun onFinished(sessionId: Int, success: Boolean) {}
-            override fun onProgressChanged(sessionId: Int, progress: Float) {
-                if (sessionId == activeSessionId) runOnUiThread { hud.setProgress(progress) }
-            }
-        }
-        packageManager.packageInstaller.registerSessionCallback(sessionCallback!!)
+        val metrics = resources.displayMetrics
+        val wide = metrics.widthPixels > metrics.heightPixels
+        val (w, h) = InstallerHudView.designSize(wide)
+        val scale = minOf(metrics.widthPixels * .97f / w, metrics.heightPixels * .90f / h)
+        window.setLayout((w * scale).toInt(), (h * scale).toInt())
     }
 
     private fun handleIntent(intent: Intent?) {
-        val uri = intent?.data
-        if (uri == null) hud.setState("MUX PACKAGE INSTALLER", "SELECT AN APK TO INSPECT", "SELECT APK") else inspect(uri)
+        val uri = intent?.data ?: return
+        if (InstallRepository.state.phase.isBusy) {
+            Toast.makeText(this, "Finish the current installation first.", Toast.LENGTH_LONG).show()
+            return
+        }
+        installAfterPermission = false
+        InstallRepository.inspect(uri)
     }
+
+    private fun primaryAction() {
+        val state = InstallRepository.state
+        when (state.phase) {
+            Phase.IDLE -> pickApk()
+            Phase.READY, Phase.FAILED -> {
+                val details = state.details
+                if (details == null || details.assessment.blockers.isNotEmpty()) pickApk() else requestInstall()
+            }
+            Phase.AWAITING_USER -> InstallRepository.showConfirmation()
+            Phase.SUCCESS -> openInstalledApp(state.installedPackage)
+            else -> Unit
+        }
+    }
+
+    private fun secondaryAction() {
+        when (InstallRepository.state.phase) {
+            Phase.ANALYZING, Phase.STAGING, Phase.AWAITING_USER -> InstallRepository.cancel()
+            else -> close()
+        }
+    }
+
+    /** A committed session keeps running after the window closes. */
+    private fun close() {
+        if (InstallRepository.state.phase == Phase.STAGING || InstallRepository.state.phase == Phase.AWAITING_USER) {
+            InstallRepository.cancel()
+        }
+        finish()
+    }
+
+    private fun canInstall() = Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()
+
+    private fun requestInstall() {
+        if (canInstall()) {
+            InstallRepository.install()
+            return
+        }
+        installAfterPermission = true
+        Toast.makeText(this, "Allow installs from MUX Package Installer, then come back.", Toast.LENGTH_LONG).show()
+        startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+    }
+
     private fun pickApk() {
-        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE); type = "application/vnd.android.package-archive"
-        }, PICK_APK)
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/vnd.android.package-archive")
+        startActivityForResult(intent, PICK_APK)
     }
+
     @Deprecated("Legacy picker callback retained for API compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == PICK_APK && resultCode == RESULT_OK) data?.data?.let { inspect(it) }
-    }
-
-    private fun inspect(uri: Uri) {
-        try {
-            hud.setState("ANALYZING PACKAGE", "READING APK METADATA", "PLEASE WAIT")
-            val file = File(cacheDir, "inspected-package.apk")
-            contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { output -> input.copyTo(output) } }
-                ?: throw IllegalStateException("Unable to read APK")
-            apkFile = file
-            val pkg: PackageInfo = if (Build.VERSION.SDK_INT >= 33)
-                packageManager.getPackageArchiveInfo(file.path, PackageManager.PackageInfoFlags.of(0))
-            else {
-                @Suppress("DEPRECATION")
-                packageManager.getPackageArchiveInfo(file.path, 0)
-            } ?: throw IllegalArgumentException("Invalid Android package")
-            val app = pkg.applicationInfo
-            app?.sourceDir = file.path; app?.publicSourceDir = file.path
-            val minApi = app?.minSdkVersion ?: 1
-            val targetApi = app?.targetSdkVersion ?: 0
-            val installedVersion = getInstalledVersion(pkg.packageName)
-            val prefix = file.inputStream().use { it.readPrefix(4) }
-            val d = ApkDetails(
-                name = try { app?.loadLabel(packageManager)?.toString() } catch (_: Exception) { null } ?: pkg.packageName,
-                packageName = pkg.packageName, version = pkg.versionName ?: "Unknown",
-                minAndroid = "Android ${androidName(minApi)} (API $minApi)", maxAndroid = "Not declared",
-                targetAndroid = if (targetApi > 0) "Android ${androidName(targetApi)} (API $targetApi)" else "Not declared",
-                size = String.format(java.util.Locale.US, "%.1f MB", file.length() / 1048576.0),
-                icon = try { app?.loadIcon(packageManager) } catch (_: Exception) { null },
-                supported = Build.VERSION.SDK_INT >= minApi, zipValid = nativeHasZipSignature(prefix),
-                installed = installedVersion != null, installedVersion = installedVersion
-            )
-            details = d; hud.setDetails(d)
-        } catch (e: Exception) { hud.setFailure(e.message ?: "Unable to inspect this APK.") }
-    }
-
-    private fun getInstalledVersion(packageName: String): String? = try {
-        val info = if (Build.VERSION.SDK_INT >= 33)
-            packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
-        else {
-            @Suppress("DEPRECATION")
-            packageManager.getPackageInfo(packageName, 0)
+        if (requestCode == PICK_APK && resultCode == RESULT_OK) {
+            installAfterPermission = false
+            data?.data?.let { InstallRepository.inspect(it) }
         }
-        info.versionName ?: "Installed"
-    } catch (_: PackageManager.NameNotFoundException) { null }
+    }
 
-    private fun installApk() {
-        val file = apkFile ?: return; val d = details ?: return
-        if (!d.zipValid || !d.supported) { hud.setFailure("The APK is invalid or does not support this Android version."); return }
-        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-            Toast.makeText(this, "Allow installs from MUX Package Installer, then reopen the APK.", Toast.LENGTH_LONG).show()
-            return
+    private fun openInstalledApp(name: String?) {
+        val launch = name?.let { packageManager.getLaunchIntentForPackage(it) }
+        if (launch != null) {
+            startActivity(launch)
+            finish()
+        } else {
+            Toast.makeText(this, "This app has no launcher activity.", Toast.LENGTH_LONG).show()
         }
-        hud.setInstalling(0f, if (d.installed) "PREPARING APP UPDATE" else "PREPARING INSTALLATION")
-        Thread {
-            var sessionId = -1
-            try {
-                val installer = packageManager.packageInstaller
-                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-                params.setAppPackageName(d.packageName)
-                sessionId = installer.createSession(params); activeSessionId = sessionId
-                installer.openSession(sessionId).use { session ->
-                    session.openWrite("base.apk", 0, file.length()).use { output ->
-                        file.inputStream().use { input ->
-                            val buffer = ByteArray(64 * 1024); var copied = 0L
-                            while (true) {
-                                val count = input.read(buffer); if (count < 0) break
-                                output.write(buffer, 0, count); copied += count
-                                val value = copied.toFloat() / file.length().coerceAtLeast(1L) * .75f
-                                if (Build.VERSION.SDK_INT >= 29) session.setStagingProgress(value)
-                                runOnUiThread { hud.setProgress(value) }
-                            }
-                        }
-                        session.fsync(output)
-                    }
-                    runOnUiThread { hud.setInstalling(-1f, if (d.installed) "UPDATING" else "INSTALLING") }
-                    val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
-                    val callback = PendingIntent.getBroadcast(this, sessionId,
-                        Intent(this, InstallResultReceiver::class.java).setAction("com.mux.packageinstaller.INSTALL_RESULT")
-                            .putExtra(EXTRA_PACKAGE, d.packageName), flags)
-                    session.commit(callback.intentSender)
-                }
-            } catch (e: Exception) {
-                if (sessionId >= 0) try { packageManager.packageInstaller.abandonSession(sessionId) } catch (_: Exception) {}
-                runOnUiThread { hud.setFailure(e.message ?: "Could not start installation.") }
-            }
-        }.start()
     }
 
-    private fun openInstalledApp() {
-        val d = details ?: return
-        val launch = packageManager.getLaunchIntentForPackage(d.packageName)
-        if (launch != null) startActivity(launch)
-        else Toast.makeText(this, "This app has no launcher activity.", Toast.LENGTH_LONG).show()
-    }
-    private fun androidName(api: Int) = when (api) {
-        21 -> "5.0"; 22 -> "5.1"; 23 -> "6.0"; 24 -> "7.0"; 25 -> "7.1"; 26, 27 -> "8.x"
-        28 -> "9"; 29 -> "10"; 30 -> "11"; 31, 32 -> "12"; 33 -> "13"; 34 -> "14"; 35 -> "15"; 36 -> "16"; 37 -> "17"; else -> api.toString()
-    }
-    private fun java.io.InputStream.readPrefix(size: Int): ByteArray {
-        val b = ByteArray(size); var offset = 0
-        while (offset < size) { val n = read(b, offset, size - offset); if (n <= 0) break; offset += n }
-        return b.copyOf(offset)
+    private companion object {
+        const val PICK_APK = 41
+        const val KEY_PENDING = "installAfterPermission"
     }
 }
