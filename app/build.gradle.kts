@@ -26,6 +26,12 @@ android {
             keyPassword = System.getenv("MUX_KEY_PASSWORD")
         }
     }
+    // Two editions from one code base. The version above applies to both.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("standard") { dimension = "edition" }
+        create("tbx505x") { dimension = "edition" }
+    }
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"

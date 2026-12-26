@@ -25,9 +25,20 @@ MUX Package Installer does **not** include antivirus scanning or malware detecti
 
 It inspects the package: ZIP structure, Android manifest, version and compatibility, signing certificate and SHA-256 fingerprint. These show what a file is and whether it matches what you expect. They do not show that it is safe, so install APKs only from sources you trust.
 
+## Editions
+
+One branch, two Gradle flavors with the same version:
+
+| Edition | Flavor | Own code | Workflow |
+| --- | --- | --- | --- |
+| Standard | `standard` | `app/src/standard/` | Build Android APK |
+| TB-X505X System | `tbx505x` | `app/src/tbx505x/`, [`system/`](system/README.md) | TB-X505X System Edition |
+
+Everything else lives in `app/src/main/`.
+
 ## Build
 
-Run `./gradlew assembleDebug` or `./gradlew testDebugUnitTest`.
+Run `./gradlew assembleStandardDebug` or `./gradlew testStandardDebugUnitTest`. Replace `Standard` with `Tbx505x` for the system edition.
 
 GitHub Actions: Actions → Build Android APK → Run workflow, then choose debug or release.
 

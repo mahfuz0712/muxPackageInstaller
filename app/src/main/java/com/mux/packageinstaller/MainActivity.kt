@@ -124,7 +124,8 @@ class MainActivity : Activity() {
         finish()
     }
 
-    private fun canInstall() = Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()
+    private fun canInstall() = isPrivileged(this) ||
+        Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()
 
     private fun requestInstall() {
         if (canInstall()) {

@@ -43,13 +43,20 @@ jobs:
             echo "::warning::No signing secrets, so the release APK will be unsigned and cannot be installed."
           fi
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: ./gradlew testStandardDebugUnitTest --stacktrace
       - name: Build APK
         env:
           MUX_KEYSTORE_PASSWORD: ${{ secrets.MUX_KEYSTORE_PASSWORD }}
           MUX_KEY_ALIAS: ${{ secrets.MUX_KEY_ALIAS }}
           MUX_KEY_PASSWORD: ${{ secrets.MUX_KEY_PASSWORD }}
-        run: ./gradlew "assemble${BUILD_TYPE^}" --stacktrace
+        run: ./gradlew "assembleStandard${BUILD_TYPE^}" --stacktrace
+      - name: Standard APK must not ask for system permissions
+        run: |
+          AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)"
+          for apk in app/build/outputs/apk/standard/*/*.apk; do
+            permissions="$("$AAPT2" dump permissions "$apk")"
+            if grep -q "name='android.permission.INSTALL_PACKAGES'" <<<"$permissions"; then exit 1; fi
+          done
       - name: Read version
         id: version
         run: echo "name=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"

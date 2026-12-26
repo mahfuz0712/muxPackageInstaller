@@ -1,0 +1,6 @@
+id=muxpackageinstaller
+name=MUX Package Installer (TB-X505X)
+version=@VERSION@
+versionCode=@CODE@
+author=mahfuz0712
+description=Installs MUX Package Installer as a privileged system app. Removed by a factory reset.

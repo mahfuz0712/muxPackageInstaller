@@ -50,6 +50,8 @@ class InstallerHudView(context: Context) : View(context) {
 
     init {
         setLayerType(LAYER_TYPE_SOFTWARE, null) // shadow glow on shapes needs it
+        // No Android confirmation follows in the system edition, so ignore taps through overlays.
+        filterTouchesWhenObscured = isPrivileged(context)
     }
 
     fun render(value: UiState) {
@@ -261,7 +263,8 @@ class InstallerHudView(context: Context) : View(context) {
         val a = d.assessment
         if (a.blockers.isNotEmpty()) return a.blockers.joinToString(" ")
         val what = when (a.relation) {
-            Relation.NEW -> "New installation. Android will ask you to confirm."
+            Relation.NEW -> if (isPrivileged(context)) "New installation."
+                else "New installation. Android will ask you to confirm."
             Relation.UPDATE -> "Update from ${d.installedVersionName}."
             Relation.REINSTALL -> "This version is already installed."
             Relation.DOWNGRADE -> "Older than the installed version."
