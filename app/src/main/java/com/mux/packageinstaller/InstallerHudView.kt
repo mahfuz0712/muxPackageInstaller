@@ -32,7 +32,7 @@ class InstallerHudView(context: Context) : View(context) {
         private val RED = Color.rgb(255, 92, 100)
     }
 
-    private enum class Icon { PHONE, SHIELD, INFO, ANDROID, DISK, CANCEL, DOWNLOAD, CHECK, OPEN }
+    private enum class Icon { PHONE, HASH, INFO, ANDROID, DISK, CANCEL, DOWNLOAD, CHECK, OPEN }
 
     var onPrimary: (() -> Unit)? = null
     var onSecondary: (() -> Unit)? = null
@@ -218,7 +218,7 @@ class InstallerHudView(context: Context) : View(context) {
     private fun fingerprintCard(c: Canvas, r: RectF) {
         val d = state.details
         val color = if (d?.signature == SignatureState.MISMATCH) RED else CYAN
-        cardBase(c, r, Icon.SHIELD, "APK Fingerprint", color)
+        cardBase(c, r, Icon.HASH, "APK Fingerprint", color)
         val x = r.left + 76f
         val room = r.right - x - 12f
         val signer = when (d?.signature) {
@@ -479,17 +479,7 @@ class InstallerHudView(context: Context) : View(context) {
                 c.drawRoundRect(cx - 7 * u, cy - 11 * u, cx + 7 * u, cy + 11 * u, 3 * u, 3 * u, paint)
                 l(-2f, 7.5f, 2f, 7.5f)
             }
-            Icon.SHIELD -> {
-                path.reset()
-                path.moveTo(cx, cy - 12 * u)
-                path.lineTo(cx + 10 * u, cy - 8 * u)
-                path.quadTo(cx + 10 * u, cy + 7 * u, cx, cy + 12 * u)
-                path.quadTo(cx - 10 * u, cy + 7 * u, cx - 10 * u, cy - 8 * u)
-                path.close()
-                stroke(c, color, 2.4f * u, 0f)
-                l(-4f, 0f, -1f, 3f)
-                l(-1f, 3f, 5f, -4f)
-            }
+            Icon.HASH -> { l(-4f, -10f, -6f, 10f); l(6f, -10f, 4f, 10f); l(-10f, -4f, 10f, -4f); l(-10f, 4f, 10f, 4f) }
             Icon.INFO -> { ring(11f); l(0f, -1f, 0f, 6f); l(0f, -6f, 0f, -5.5f) }
             Icon.ANDROID -> {
                 paint.style = Paint.Style.FILL
