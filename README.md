@@ -2,7 +2,7 @@
 
 A lightweight Android APK inspection and installation app with a JARVIS-inspired cyan HUD.
 
-- Version: 1.0.0
+- Version: 1.1.0
 - Package: com.mux.packageinstaller
 - Languages: Kotlin + C++
 - Minimum Android: 7.0 (API 24)
@@ -10,25 +10,34 @@ A lightweight Android APK inspection and installation app with a JARVIS-inspired
 
 ## Features
 
-- Floating responsive installer window for landscape and portrait; never fullscreen.
-- APK name, package ID, version, icon, minimum SDK, target SDK and file size.
-- Basic device API compatibility check.
-- Native C++ ZIP signature sanity check.
-- Detects already-installed packages and switches the primary action to UPDATE.
-- Shows APK staging progress and Android installation result.
-- Offers OPEN and DONE actions after a successful install.
-- Custom cyan HUD launcher icon and glowing responsive portrait/landscape interface.
-- Installation through Android PackageInstaller sessions.
-- No third-party UI toolkit and no network permission.
+- Floating MUX HUD window for landscape and portrait.
+- APK name, package ID, version, icon, minimum and target Android, size.
+- Device check: Android version, CPU ABI, target SDK.
+- Update, reinstall, downgrade and signature mismatch detection.
+- Honest install states: preparing, awaiting confirmation, installing, result.
+- Android shows its own confirmation dialog; a normal app cannot remove it.
+- APK bundles and split APKs are rejected with a reason (not supported yet).
+- No antivirus engine: the app always reports NOT SCANNED.
 
 ## Security
 
-The native check only validates the APK ZIP container signature. It is not an antivirus scanner and cannot determine whether an APK contains malware. The interface reports this honestly as NO SCANNER AVAILABLE. Android may show its own confirmation or security UI; this app does not bypass platform protections.
+The native check only validates the APK ZIP container signature. It is not an antivirus scanner and cannot determine whether an APK contains malware. The interface reports this honestly as NOT SCANNED. Android may show its own confirmation or security UI; this app does not bypass platform protections.
 
 ## Build
 
-Open in Android Studio or run gradle assembleDebug / gradle assembleRelease.
+Run `./gradlew assembleDebug` or `./gradlew testDebugUnitTest`.
 
-GitHub Actions supports manual builds from Actions → Build Android APK → Run workflow. Choose debug or release; the APK is uploaded as an artifact.
+GitHub Actions: Actions → Build Android APK → Run workflow, then choose debug or release.
 
-The project targets API 37 for Android 17 while retaining API 24 (Android 7.0) as its minimum. Vendor-modified Android builds still require device testing.
+### Signing
+
+Add these repository secrets so that builds share one key and can update each other. Without them a release APK is unsigned and cannot be installed.
+
+| Secret | Value |
+| --- | --- |
+| `MUX_KEYSTORE_BASE64` | the keystore file, Base64 encoded |
+| `MUX_KEYSTORE_PASSWORD` | keystore password |
+| `MUX_KEY_ALIAS` | key alias |
+| `MUX_KEY_PASSWORD` | key password |
+
+Never commit the keystore to this public repository.
