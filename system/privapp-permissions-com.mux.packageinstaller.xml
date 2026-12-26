@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Goes to /system/etc/permissions/, on the same partition as the APK. -->
+<permissions>
+    <privapp-permissions package="com.mux.packageinstaller">
+        <permission name="android.permission.INSTALL_PACKAGES"/>
+    </privapp-permissions>
+</permissions>

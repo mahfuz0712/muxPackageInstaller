@@ -1,7 +1,6 @@
 name: TB-X505X System Edition
 on:
-  push:
-    branches: [tb-x505x]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,10 +8,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      # Always the system edition, whichever branch the run was started from.
       - uses: actions/checkout@v4
-        with:
-          ref: tb-x505x
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -34,13 +30,13 @@ jobs:
             echo "::warning::No signing secrets: the build is only checked, nothing is packaged."
           fi
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace
+        run: ./gradlew testTbx505xDebugUnitTest --stacktrace
       - name: Build release APK
         env:
           MUX_KEYSTORE_PASSWORD: ${{ secrets.MUX_KEYSTORE_PASSWORD }}
           MUX_KEY_ALIAS: ${{ secrets.MUX_KEY_ALIAS }}
           MUX_KEY_PASSWORD: ${{ secrets.MUX_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --stacktrace
+        run: ./gradlew assembleTbx505xRelease --stacktrace
       - name: Check permissions and package
         run: bash system/package.sh
       - name: Upload system package
