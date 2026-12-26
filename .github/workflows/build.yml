@@ -70,5 +70,6 @@ jobs:
         run: |
           pip install -q pillow
           for f in app/build/screenshots/*.png; do
-            python3 -c "import sys,io,base64;from PIL import Image;b=io.BytesIO();Image.open(sys.argv[1]).convert('RGB').save(b,'JPEG',quality=70);print('SHOT',sys.argv[1].split('/')[-1],base64.b64encode(b.getvalue()).decode())" "$f"
+            n=$(basename "$f" .png)
+            python3 -c "import sys,io,base64;from PIL import Image;b=io.BytesIO();Image.open(sys.argv[1]).convert('RGB').save(b,'JPEG',quality=70);print(base64.b64encode(b.getvalue()).decode())" "$f" | fold -w 3000 | sed "s/^/SHOT $n /"
           done
